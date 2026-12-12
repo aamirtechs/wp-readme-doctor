@@ -173,6 +173,31 @@ class TestScreenshots(unittest.TestCase):
 
 
 class TestCli(unittest.TestCase):
+    def test_fix_preserves_other_bytes_and_is_idempotent(self):
+        path = write_temp("")
+        self.addCleanup(os.unlink, path)
+        original = BASE.replace("Stable tag: 1.2.0", "Stable tag:  v1.2.0  ")
+        data = original.replace("\n", "\r\n").encode() + b"Stable tag: v9.0"
+        with open(path, "wb") as handle:
+            handle.write(data)
+        result = run_cli([path, "--fix", "--json"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("v1.2.0 -> 1.2.0", result.stderr)
+        json.loads(result.stdout)
+        with open(path, "rb") as handle:
+            self.assertEqual(handle.read(), data.replace(b"v1.2.0", b"1.2.0"))
+        modified = os.stat(path).st_mtime_ns
+        result = run_cli([path, "--fix"])
+        self.assertNotIn("stable-tag-prefix", result.stdout)
+        self.assertEqual(result.stderr, "")
+        self.assertEqual(os.stat(path).st_mtime_ns, modified)
+
+    def test_fix_refuses_stdin(self):
+        for args in [["--fix"], ["--fix", "-"]]:
+            result = run_cli(args, BASE)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("stdin", result.stderr)
+
     def test_check_exit_codes_good_and_bad(self):
         good = write_temp(BASE)
         bad = write_temp(BASE.replace("Stable tag: 1.2.0", "Stable tag: 9.9.9"))

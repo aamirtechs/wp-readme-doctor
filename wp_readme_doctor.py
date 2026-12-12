@@ -22,6 +22,8 @@ import json
 import os
 import re
 import sys
+import tempfile
+from pathlib import Path
 
 VERSION_RE = re.compile(r"^\d+(\.\d+)*$")
 PLUGIN_NAME_RE = re.compile(r"^===\s*(.+?)\s*===\s*$")
@@ -104,6 +106,7 @@ class Readme:
         self.lines = text.splitlines()
         self.plugin_name = None
         self.headers = {}
+        self.stable_tag_line = None
         self.sections = {}
         self.section_order = []
         self._parse()
@@ -111,7 +114,7 @@ class Readme:
     def _parse(self):
         in_header = False
         current = None
-        for line in self.lines:
+        for index, line in enumerate(self.lines):
             stripped = line.strip()
             name_match = PLUGIN_NAME_RE.match(stripped)
             if name_match and self.plugin_name is None and current is None:
@@ -131,6 +134,8 @@ class Readme:
                 key = key.strip()
                 if key:
                     self.headers[key] = value.strip()
+                    if key.lower() == "stable tag":
+                        self.stable_tag_line = index
                 continue
             if current is not None:
                 self.sections[current].append(line)
@@ -419,12 +424,41 @@ def render_text(readme, findings, status):
     return "\n".join(lines) + "\n"
 
 
+def fix_stable_tag(path, text):
+    """Remove the version prefix only in the parsed header, preserving line endings."""
+    index = Readme(text).stable_tag_line
+    if index is None:
+        return text
+    lines = text.splitlines(keepends=True)
+    before = lines[index]
+    after = re.sub(r"^([^:]+:\s*)[vV](?=[0-9])", r"\1", before)
+    if before == after:
+        return text
+    lines[index] = after
+    updated = "".join(lines)
+    target = Path(path).resolve(strict=True)
+    handle = tempfile.NamedTemporaryFile(dir=target.parent, delete=False)
+    temporary = Path(handle.name)
+    try:
+        with handle:
+            handle.write(updated.encode("utf-8"))
+        temporary.chmod(target.stat().st_mode & 0o777)
+        temporary.replace(target)
+    finally:
+        temporary.unlink(missing_ok=True)
+    print("Fixed Stable tag: %s -> %s" % (before.partition(":")[2].strip(),
+                                          after.partition(":")[2].strip()), file=sys.stderr)
+    return updated
+
+
 def build_parser():
     parser = argparse.ArgumentParser(
         prog="wp-readme-doctor",
         description="Validate a WordPress plugin readme.txt against wordpress.org rules.")
     parser.add_argument("input", nargs="?", default="-",
                         help="readme.txt file path, or '-' / omitted for stdin")
+    parser.add_argument("--fix", action="store_true",
+                        help="remove a leading v from a numeric Stable tag in place")
     parser.add_argument("--json", action="store_true",
                         help="emit JSON instead of text")
     parser.add_argument("--check", action="store_true",
@@ -441,11 +475,15 @@ def main(argv=None):
     args = build_parser().parse_args(argv)
     try:
         if args.input == "-":
+            if args.fix:
+                raise ValueError("--fix requires a file, not stdin")
             text = sys.stdin.read()
             source = "stdin"
         else:
-            with open(args.input, "r", encoding="utf-8") as handle:
+            with open(args.input, "r", encoding="utf-8", newline="" if args.fix else None) as handle:
                 text = handle.read()
+            if args.fix:
+                text = fix_stable_tag(args.input, text)
             source = args.input
         readme, findings, status = validate(text, args.screenshots_dir, args.strict)
     except (OSError, ValueError) as exc:
