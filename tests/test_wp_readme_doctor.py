@@ -125,6 +125,17 @@ class TestHeadersAndVersions(unittest.TestCase):
         self.assertEqual(status, "FAIL")
         self.assertIn("tested-before-requires", rules(findings, "error"))
 
+    def test_extra_zero_components_do_not_raise_minimum(self):
+        text = BASE.replace("Requires at least: 6.0", "Requires at least: 6.7.0.0.0")
+        findings, _ = validate(text)
+        self.assertNotIn("tested-before-requires", rules(findings, "error"))
+        findings, _ = validate(text.replace("6.7.0.0.0", "6.7.0.0.1"))
+        self.assertIn("tested-before-requires", rules(findings, "error"))
+
+    def test_changelog_ignores_extra_trailing_zeros(self):
+        findings, _ = validate(BASE.replace("= 1.1.0 =", "= 1.2.0.0 ="))
+        self.assertNotIn("changelog-order", rules(findings, "warning"))
+
     def test_bad_version_format_error(self):
         text = BASE.replace("Requires PHP: 7.4", "Requires PHP: seven")
         findings, status = validate(text)
