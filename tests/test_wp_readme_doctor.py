@@ -90,6 +90,16 @@ class TestValidReadme(unittest.TestCase):
 
 
 class TestHeadersAndVersions(unittest.TestCase):
+    def test_optional_donate_link(self):
+        for value, expected in [(None, False), ("https://example.org", False),
+                                ("HTTP://example.org", False), ("", True),
+                                ("example.org", True), ("ftp://example.org", True)]:
+            with self.subTest(value=value):
+                header = "" if value is None else "Donate link: " + value + "\n"
+                text = BASE.replace("Tags:", header + "Tags:")
+                _, findings, _ = doctor.validate(text)
+                self.assertEqual("donate-link" in rules(findings, "warning"), expected)
+
     def test_missing_stable_tag_error(self):
         text = BASE.replace("Stable tag: 1.2.0\n", "")
         findings, status = validate(text)

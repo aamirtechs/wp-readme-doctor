@@ -273,6 +273,7 @@ case-insensitively. An empty section counts as missing.
 | --- | --- |
 | `missing-header` | A recommended header is missing: Requires PHP, License URI (when License is present), or Tags |
 | `license-uri` | License URI does not look like a URL |
+| `donate-link` | Donate link is present but does not start with http:// or https:// |
 | `stable-tag-prefix` | Stable tag starts with `v`, use the bare version |
 | `stable-tag-trunk` | Stable tag is `trunk` but Changelog has no trunk entry |
 | `missing-section` | Installation, Frequently Asked Questions, or Screenshots is missing or empty; Upgrade Notice is present but empty |

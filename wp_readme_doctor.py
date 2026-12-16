@@ -204,6 +204,10 @@ def check_headers(readme):
     if license_uri and not license_uri.lower().startswith(("http://", "https://")):
         findings.append(warning("license-uri",
                                 "'License URI' does not look like a URL: %r" % license_uri))
+    donate_link = readme.header("Donate link")
+    if donate_link is not None and not donate_link.lower().startswith(("http://", "https://")):
+        findings.append(warning("donate-link",
+                                "'Donate link' does not look like a URL: %r" % donate_link))
     return findings
 
 
