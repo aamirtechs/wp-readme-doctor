@@ -87,8 +87,11 @@ def parse_version(text):
 
 
 def version_key(version):
-    """Pad a version tuple so 6.0 and 6.0.0 compare equal."""
-    return tuple(version) + (0,) * (3 - len(version)) if len(version) < 3 else tuple(version)
+    """Ignore trailing zero components when comparing dotted versions."""
+    parts = list(version)
+    while len(parts) > 1 and parts[-1] == 0:
+        parts.pop()
+    return tuple(parts)
 
 
 def normalize_version(text):
