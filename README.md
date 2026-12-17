@@ -236,6 +236,7 @@ FAIL: 2 error(s), 0 warning(s)
 | Flag | Meaning |
 | --- | --- |
 | `input` | readme.txt path, or `-` / omitted for stdin |
+| `--fix` | Remove a leading v or V before a numeric Stable tag in place, then validate. Requires a file and reports changes on stderr. |
 | `--json` | Emit JSON instead of text |
 | `--check` | Exit 1 on any error, 0 if only warnings or clean |
 | `--strict` | Treat warnings as errors |
